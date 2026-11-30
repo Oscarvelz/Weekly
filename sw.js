@@ -1,6 +1,10 @@
 // Weekly service worker: network first, so a new version always wins when online;
 // the last good copy opens the app when offline. Caseload data lives in IndexedDB, never here.
-const CACHE = "weekly-1.9.92";
+const CACHE = "weekly-1.9.93";
+// Weekly 1.9.93: edu1's model files (about 276 MB, at edu1-bench/model-ext/): downloaded by the page on the
+// app's first open into this cache and served from it, kept across updates like the dictionary. The name
+// changes only when the model files change.
+const EDU1_MODEL = "weekly-edu1-model-v1";
 // On install, keep the page and every file it loads, so Weekly opens offline from the very first visit.
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -22,7 +26,7 @@ self.addEventListener("install", (event) => {
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("weekly-") && key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("weekly-") && key !== CACHE && key !== EDU1_MODEL).map((key) => caches.delete(key)))).then(() => self.clients.claim()),
   );
 });
 // Weekly 1.8.7 dictionary: the data lives in its own cache, named by data version (not by app version), so app updates
@@ -104,6 +108,24 @@ self.addEventListener("fetch", (event) => {
         ),
       ),
     ));
+    return;
+  }
+  // Weekly 1.9.93: edu1's model files: from edu1's own cache, else the network (then kept there) —
+  // never the app cache, which an update replaces wholesale. Not isolated: the model bytes need no
+  // isolation headers, and the paraphrase worker reads them as plain files.
+  if (url.pathname.includes("/edu1-bench/model-ext/")) {
+    event.respondWith(
+      caches.open(EDU1_MODEL).then((cache) =>
+        cache.match(request).then(
+          (hit) =>
+            hit ||
+            fetch(request).then((response) => {
+              if (response.ok) cache.put(request, response.clone()).catch(() => undefined);
+              return response;
+            }),
+        ),
+      ),
+    );
     return;
   }
   // Weekly 1.3: the voice package and runtime are read from Cadence's folder and kept by the voice engine's own
