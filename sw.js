@@ -1,6 +1,6 @@
 // Weekly service worker: network first, so a new version always wins when online;
 // the last good copy opens the app when offline. Caseload data lives in IndexedDB, never here.
-const CACHE = "weekly-1.9.96";
+const CACHE = "weekly-1.9.97";
 // Weekly 1.9.93: edu1's model files (about 276 MB, at edu1-bench/model-ext/): downloaded by the page on the
 // app's first open into this cache and served from it, kept across updates like the dictionary. The name
 // changes only when the model files change.
